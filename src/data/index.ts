@@ -1,13 +1,32 @@
-import { fetchChampions, type DbChampionRow } from '../utils/db'
+import {
+  fetchChampionsCore,
+  fetchAbilitiesByChampion,
+  fetchSkinsByChampion,
+  type DbChampionCoreRow,
+  type DbAbilityGroupRow,
+  type DbSkinGroupRow,
+} from '../utils/db'
 import type { Champion, GameMode } from '../types/champion'
+
+const CACHE_TTL_MS = 12 * 60 * 60 * 1000
+const CORE_CACHE_KEY = 'loldle_cache_v1_champions'
+const ABILITIES_CACHE_KEY = 'loldle_cache_v1_abilities'
+const SKINS_CACHE_KEY = 'loldle_cache_v1_skins'
 
 let champions: Champion[] = []
 let loaded = false
+let abilitiesLoaded = false
+let skinsLoaded = false
 let loadPromise: Promise<Champion[]> | null = null
+let abilitiesPromise: Promise<void> | null = null
+let skinsPromise: Promise<void> | null = null
 let championsById = new Map<string, Champion>()
 let championsByName = new Map<string, Champion>()
 let searchIndex: { champion: Champion; normalizedName: string }[] = []
 let modePools = new Map<GameMode, Champion[]>()
+
+const ABILITY_MODES = new Set<GameMode>(['ability', 'spellName', 'allAbilities', 'passive'])
+const SKIN_MODES = new Set<GameMode>(['splash', 'skinName'])
 
 const ABILITY_ORDER = new Map([
   ['P', 0],
@@ -28,12 +47,36 @@ const FEET_CHAMPIONS = new Set([
   'XinZhao', 'Zed', 'Ziggs', 'Zoe', 'Zyra', 'Yunara',
 ])
 
-function mapDbChampion(row: DbChampionRow): Champion {
-  const abilities = [...(row.abilities || [])].sort((a, b) => {
-    return (ABILITY_ORDER.get(a.slot) ?? 5) - (ABILITY_ORDER.get(b.slot) ?? 5)
-  })
-  const skins = [...(row.skins || [])].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
+interface CacheEnvelope<T> {
+  ts: number
+  data: T
+}
 
+function readCache<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as CacheEnvelope<T>
+    if (!parsed || typeof parsed.ts !== 'number' || Date.now() - parsed.ts > CACHE_TTL_MS) {
+      localStorage.removeItem(key)
+      return null
+    }
+    return parsed.data
+  } catch {
+    return null
+  }
+}
+
+function writeCache<T>(key: string, data: T): void {
+  try {
+    const payload: CacheEnvelope<T> = { ts: Date.now(), data }
+    localStorage.setItem(key, JSON.stringify(payload))
+  } catch {
+    return
+  }
+}
+
+function mapDbChampionCore(row: DbChampionCoreRow): Champion {
   return {
     id: row.id,
     name: row.name,
@@ -49,22 +92,15 @@ function mapDbChampion(row: DbChampionRow): Champion {
     splash: row.splash_url,
     quote: row.quote,
     emojiClue: row.emoji_clue,
-    abilities: abilities.map(a => ({
-      name: a.name,
-      icon: a.icon_url,
-      slot: a.slot as 'P' | 'Q' | 'W' | 'E' | 'R',
-    })),
-    skins: skins.map(s => ({
-      id: s.id,
-      name: s.name,
-      splash: s.splash_url,
-    })),
+    abilities: [],
+    skins: [],
   }
 }
 
 const MODE_FILTERS: Partial<Record<GameMode, (champion: Champion) => boolean>> = {
   quote: champion => !!champion.quote,
   emoji: champion => !!champion.emojiClue,
+  ability: champion => champion.abilities.length > 0,
   spellName: champion => champion.abilities.length > 0,
   allAbilities: champion => champion.abilities.length > 0,
   passive: champion => champion.abilities.some(ability => ability.slot === 'P'),
@@ -77,6 +113,15 @@ const MODE_FILTERS: Partial<Record<GameMode, (champion: Champion) => boolean>> =
   backwardsQuote: champion => !!champion.quote && champion.quote.split(' ').length >= 3,
 }
 
+function rebuildModePools() {
+  modePools = new Map(
+    Object.entries(MODE_FILTERS).map(([mode, filter]) => [
+      mode as GameMode,
+      champions.filter(filter),
+    ])
+  )
+}
+
 function indexChampions(nextChampions: Champion[]) {
   champions = nextChampions
   championsById = new Map(nextChampions.map(champion => [champion.id, champion]))
@@ -85,25 +130,77 @@ function indexChampions(nextChampions: Champion[]) {
     champion,
     normalizedName: champion.name.toLowerCase(),
   }))
-  modePools = new Map(
-    Object.entries(MODE_FILTERS).map(([mode, filter]) => [
-      mode as GameMode,
-      nextChampions.filter(filter),
-    ])
-  )
+  rebuildModePools()
+}
+
+function applyAbilities(rows: DbAbilityGroupRow[]) {
+  for (const row of rows) {
+    const champ = championsById.get(row.champion_id)
+    if (!champ) continue
+    champ.abilities = [...(row.abilities || [])]
+      .sort((a, b) => (ABILITY_ORDER.get(a.slot) ?? 5) - (ABILITY_ORDER.get(b.slot) ?? 5))
+      .map(a => ({
+        name: a.name,
+        icon: a.icon_url,
+        slot: a.slot as 'P' | 'Q' | 'W' | 'E' | 'R',
+      }))
+  }
+  abilitiesLoaded = true
+  rebuildModePools()
+}
+
+function applySkins(rows: DbSkinGroupRow[]) {
+  for (const row of rows) {
+    const champ = championsById.get(row.champion_id)
+    if (!champ) continue
+    champ.skins = [...(row.skins || [])]
+      .sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))
+      .map(s => ({
+        id: s.id,
+        name: s.name,
+        splash: s.splash_url,
+      }))
+  }
+  skinsLoaded = true
+  rebuildModePools()
+}
+
+function hydrateFromCacheIfAvailable(): boolean {
+  const cachedCore = readCache<DbChampionCoreRow[]>(CORE_CACHE_KEY)
+  if (!cachedCore || cachedCore.length === 0) return false
+
+  indexChampions(cachedCore.map(mapDbChampionCore))
+  const cachedAbilities = readCache<DbAbilityGroupRow[]>(ABILITIES_CACHE_KEY)
+  if (cachedAbilities && cachedAbilities.length > 0) {
+    applyAbilities(cachedAbilities)
+  }
+  const cachedSkins = readCache<DbSkinGroupRow[]>(SKINS_CACHE_KEY)
+  if (cachedSkins && cachedSkins.length > 0) {
+    applySkins(cachedSkins)
+  }
+  loaded = true
+  return true
+}
+
+export function isChampionsLoaded(): boolean {
+  if (!loaded) {
+    hydrateFromCacheIfAvailable()
+  }
+  return loaded
 }
 
 export async function loadChampions(): Promise<Champion[]> {
-  if (loaded) return champions
+  if (isChampionsLoaded()) return champions
   if (loadPromise) return loadPromise
 
   loadPromise = (async () => {
-    const rows = await fetchChampions()
+    const rows = await fetchChampionsCore()
     if (rows.length === 0) {
       throw new Error('No champion data returned from the configured database')
     }
 
-    indexChampions(rows.map(mapDbChampion))
+    indexChampions(rows.map(mapDbChampionCore))
+    writeCache(CORE_CACHE_KEY, rows)
     loaded = true
     return champions
   })()
@@ -115,6 +212,65 @@ export async function loadChampions(): Promise<Champion[]> {
     loaded = false
     throw err
   }
+}
+
+export function hasModeData(mode: GameMode): boolean {
+  if (!loaded) return false
+  if (ABILITY_MODES.has(mode) && !abilitiesLoaded) return false
+  if (SKIN_MODES.has(mode) && !skinsLoaded) return false
+  return true
+}
+
+async function loadAbilities(): Promise<void> {
+  if (abilitiesLoaded) return
+  const cached = readCache<DbAbilityGroupRow[]>(ABILITIES_CACHE_KEY)
+  if (cached && cached.length > 0) {
+    applyAbilities(cached)
+    return
+  }
+  if (abilitiesPromise) return abilitiesPromise
+
+  abilitiesPromise = (async () => {
+    const rows = await fetchAbilitiesByChampion()
+    applyAbilities(rows)
+    if (rows.length > 0) writeCache(ABILITIES_CACHE_KEY, rows)
+  })()
+
+  try {
+    await abilitiesPromise
+  } catch (err) {
+    abilitiesPromise = null
+    throw err
+  }
+}
+
+async function loadSkins(): Promise<void> {
+  if (skinsLoaded) return
+  const cached = readCache<DbSkinGroupRow[]>(SKINS_CACHE_KEY)
+  if (cached && cached.length > 0) {
+    applySkins(cached)
+    return
+  }
+  if (skinsPromise) return skinsPromise
+
+  skinsPromise = (async () => {
+    const rows = await fetchSkinsByChampion()
+    applySkins(rows)
+    if (rows.length > 0) writeCache(SKINS_CACHE_KEY, rows)
+  })()
+
+  try {
+    await skinsPromise
+  } catch (err) {
+    skinsPromise = null
+    throw err
+  }
+}
+
+export async function ensureModeData(mode: GameMode): Promise<void> {
+  if (!loaded) await loadChampions()
+  if (ABILITY_MODES.has(mode)) await loadAbilities()
+  if (SKIN_MODES.has(mode)) await loadSkins()
 }
 
 export function getChampions(): Champion[] {
@@ -149,14 +305,18 @@ export function searchChampions(query: string, excludedIds?: ReadonlySet<string>
   const q = query.trim().toLowerCase()
   if (!q) return []
 
-  const results: Champion[] = []
+  const startsWith: Champion[] = []
+  const contains: Champion[] = []
   for (const entry of searchIndex) {
-    if (excludedIds?.has(entry.champion.id) || !entry.normalizedName.includes(q)) continue
-
-    results.push(entry.champion)
-    if (results.length === MAX_SEARCH_RESULTS) break
+    if (excludedIds?.has(entry.champion.id)) continue
+    if (entry.normalizedName.startsWith(q)) {
+      startsWith.push(entry.champion)
+      if (startsWith.length === MAX_SEARCH_RESULTS) return startsWith
+    } else if (entry.normalizedName.includes(q)) {
+      contains.push(entry.champion)
+    }
   }
-  return results
+  return startsWith.concat(contains).slice(0, MAX_SEARCH_RESULTS)
 }
 
 export function getWrongGuesses(guessIds: string[], targetId: string): Champion[] {

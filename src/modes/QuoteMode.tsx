@@ -32,8 +32,8 @@ export function QuoteMode({ settings }: { settings: AppSettings }) {
               )}
             </div>
             {!hintRevealed && guessCount >= 3 && (
-              <button onClick={revealHint} className="text-xs text-lol-text hover:text-lol-gold transition-colors underline">
-                Reveal hint
+              <button type="button" onClick={revealHint} className="min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">
+                Reveal region hint
               </button>
             )}
           </>

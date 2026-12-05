@@ -13,7 +13,7 @@ export function WrongGuesses({ guesses }: Props) {
         <span className="text-[10px] text-lol-text uppercase tracking-wider flex-shrink-0">Wrong:</span>
         {guesses.map(c => (
           <div key={c.id} className="flex items-center gap-1 bg-lol-red/20 px-1.5 py-0.5 rounded flex-shrink-0">
-            <img src={c.icon} alt="" className="w-5 h-5 rounded" />
+            <img src={c.icon} alt="" className="w-5 h-5 rounded" loading="lazy" decoding="async" />
             <span className="text-[11px] text-lol-text-light whitespace-nowrap">{c.name}</span>
           </div>
         ))}

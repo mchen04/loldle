@@ -67,14 +67,14 @@ export function SpellNameMode({ settings }: { settings: AppSettings }) {
                 </div>
               )}
             </div>
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               {!slotRevealed && wrongGuesses.length >= 2 && (
-                <button onClick={() => updateExtra('slotRevealed', true)} className="text-xs text-lol-text hover:text-lol-gold transition-colors underline">
+                <button type="button" onClick={() => updateExtra('slotRevealed', true)} className="min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">
                   Reveal ability slot
                 </button>
               )}
               {slotRevealed && !secondRevealed && secondAbility && wrongGuesses.length >= 4 && (
-                <button onClick={() => updateExtra('secondRevealed', true)} className="text-xs text-lol-text hover:text-lol-gold transition-colors underline">
+                <button type="button" onClick={() => updateExtra('secondRevealed', true)} className="min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">
                   Reveal another ability
                 </button>
               )}

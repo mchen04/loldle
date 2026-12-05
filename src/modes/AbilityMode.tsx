@@ -56,9 +56,10 @@ export function AbilityMode({ settings }: { settings: AppSettings }) {
             <p className="text-lol-text text-xs">Which champion has this ability?</p>
             <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => updateExtra('colorRestored', true)}
                 disabled={colorRestored}
-                className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${
+                className={`min-h-11 text-xs px-3.5 py-2 rounded-lg border transition-colors ${
                   colorRestored
                     ? 'border-lol-green/30 text-lol-green bg-lol-green/10 cursor-default'
                     : 'border-lol-border text-lol-text hover:text-lol-gold hover:border-lol-gold'
@@ -67,9 +68,10 @@ export function AbilityMode({ settings }: { settings: AppSettings }) {
                 {colorRestored ? 'Color ✓' : 'Restore color'}
               </button>
               <button
+                type="button"
                 onClick={() => updateExtra('rotationFixed', true)}
                 disabled={rotationFixed}
-                className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${
+                className={`min-h-11 text-xs px-3.5 py-2 rounded-lg border transition-colors ${
                   rotationFixed
                     ? 'border-lol-green/30 text-lol-green bg-lol-green/10 cursor-default'
                     : 'border-lol-border text-lol-text hover:text-lol-gold hover:border-lol-gold'
@@ -83,7 +85,7 @@ export function AbilityMode({ settings }: { settings: AppSettings }) {
                 Slot: {randomAbility.slot === 'P' ? 'Passive' : randomAbility.slot}
               </span>
             ) : (
-              <button onClick={revealHint} className="text-xs text-lol-text hover:text-lol-gold transition-colors underline">
+              <button type="button" onClick={revealHint} className="min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">
                 Reveal ability slot
               </button>
             )}

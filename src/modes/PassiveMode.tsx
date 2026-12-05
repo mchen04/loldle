@@ -44,12 +44,12 @@ export function PassiveMode({ settings }: { settings: AppSettings }) {
               {nameRevealed && <span className="inline-block bg-lol-gold/15 text-lol-gold px-2.5 py-0.5 rounded-full text-xs">{passive.name}</span>}
               {regionRevealed && <span className="inline-block bg-lol-gold/15 text-lol-gold px-2.5 py-0.5 rounded-full text-xs">Region: {target.regions.join(', ')}</span>}
             </div>
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               {!nameRevealed && wrongGuesses.length >= 2 && (
-                <button onClick={() => updateExtra('nameRevealed', true)} className="text-xs text-lol-text hover:text-lol-gold transition-colors underline">Show passive name</button>
+                <button type="button" onClick={() => updateExtra('nameRevealed', true)} className="min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">Show passive name</button>
               )}
               {!regionRevealed && wrongGuesses.length >= 4 && (
-                <button onClick={() => updateExtra('regionRevealed', true)} className="text-xs text-lol-text hover:text-lol-gold transition-colors underline">Show region</button>
+                <button type="button" onClick={() => updateExtra('regionRevealed', true)} className="min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">Show region</button>
               )}
             </div>
           </div>
