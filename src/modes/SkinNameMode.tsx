@@ -61,7 +61,7 @@ export function SkinNameMode({ settings }: { settings: AppSettings }) {
               </div>
             )}
             {!splashRevealed && wrongGuesses.length >= 3 && (
-              <button onClick={() => updateExtra('splashRevealed', true)} className="mt-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">
+              <button type="button" onClick={() => updateExtra('splashRevealed', true)} className="mt-2 min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">
                 Reveal blurred splash
               </button>
             )}

@@ -12,42 +12,37 @@ export function SettingsModal({ settings, onChange, onClose }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Settings">
       <div className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <div className="relative bg-lol-card border border-lol-border rounded-xl w-full max-w-sm p-6 space-y-5">
+      <div className="relative bg-lol-card border border-lol-border rounded-xl w-full max-w-sm p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-lol-text-light">Settings</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-lol-text hover:text-lol-text-light text-xl leading-none"
+            className="min-w-11 min-h-11 -mr-2 flex items-center justify-center rounded-lg text-lol-text hover:text-lol-text-light text-xl leading-none"
             aria-label="Close settings"
           >
             ×
           </button>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <ToggleRow
             label="Colorblind Mode"
-            description="Use blue/yellow instead of green/orange"
+            description="Blue and yellow match tiles"
             checked={settings.colorblind}
             onChange={() => toggle('colorblind')}
           />
           <ToggleRow
             label="Scale to Fit"
-            description="Scale Classic grid to fit screen width"
+            description="Fit Classic grid to screen width"
             checked={settings.scaleToFit}
             onChange={() => toggle('scaleToFit')}
           />
           <ToggleRow
-            label="Click to Guess"
-            description="Click autocomplete option to submit guess"
-            checked={settings.clickToGuess}
-            onChange={() => toggle('clickToGuess')}
-          />
-          <ToggleRow
             label="Hard Mode"
-            description="Hide champion names in search results"
+            description="Hide names in search dropdown"
             checked={settings.hardMode}
             onChange={() => toggle('hardMode')}
           />
@@ -61,25 +56,27 @@ function ToggleRow({ label, description, checked, onChange }: {
   label: string; description: string; checked: boolean; onChange: () => void
 }) {
   return (
-    <label className="flex items-center justify-between cursor-pointer group">
+    <div className="flex items-center justify-between gap-3 min-h-11">
       <div>
-        <p className="text-sm text-lol-text-light group-hover:text-white transition-colors">{label}</p>
+        <p className="text-sm text-lol-text-light">{label}</p>
         <p className="text-xs text-lol-text">{description}</p>
       </div>
       <button
+        type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={label}
         onClick={onChange}
-        className={`relative w-11 h-6 rounded-full transition-colors ${
+        className={`relative flex-shrink-0 w-12 h-7 rounded-full transition-colors ${
           checked ? 'bg-lol-gold' : 'bg-lol-border'
         }`}
       >
         <div
-          className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-            checked ? 'translate-x-5.5' : 'translate-x-0.5'
+          className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+            checked ? 'translate-x-6' : 'translate-x-1'
           }`}
         />
       </button>
-    </label>
+    </div>
   )
 }

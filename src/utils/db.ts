@@ -1,4 +1,3 @@
-import type { neon as createNeonClient } from '@neondatabase/serverless'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 export type DbProvider = 'neon' | 'supabase'
@@ -6,7 +5,7 @@ export type DbProvider = 'neon' | 'supabase'
 export const dbProvider: DbProvider =
   (import.meta.env.VITE_DB_PROVIDER as DbProvider) === 'supabase' ? 'supabase' : 'neon'
 
-export interface DbChampionRow {
+export interface DbChampionCoreRow {
   id: string
   name: string
   title: string
@@ -21,27 +20,59 @@ export interface DbChampionRow {
   splash_url: string
   quote: string
   emoji_clue: string
-  abilities: { name: string; icon_url: string; slot: string }[]
-  skins: { id: string; name: string; splash_url: string }[]
 }
 
-const neonUrl = import.meta.env.VITE_NEON_DATABASE_URL
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+export interface DbAbilityItem {
+  name: string
+  icon_url: string
+  slot: string
+}
 
-type NeonSql = ReturnType<typeof createNeonClient>
+export interface DbAbilityGroupRow {
+  champion_id: string
+  abilities: DbAbilityItem[]
+}
 
-let neonSql: NeonSql | null = null
+export interface DbSkinItem {
+  id: string
+  name: string
+  splash_url: string
+}
+
+export interface DbSkinGroupRow {
+  champion_id: string
+  skins: DbSkinItem[]
+}
+
+const neonUrl = import.meta.env.VITE_NEON_DATABASE_URL as string | undefined
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
 let supabaseClient: SupabaseClient | null | undefined
 
-async function getNeonSql(): Promise<NeonSql | null> {
-  if (!neonUrl) return null
-  if (neonSql) return neonSql
+async function queryNeonHttp<T>(query: string): Promise<T[]> {
+  if (!neonUrl) {
+    console.warn('VITE_NEON_DATABASE_URL not configured, no champion data available')
+    return []
+  }
 
-  const { neon, neonConfig } = await import('@neondatabase/serverless')
-  neonConfig.disableWarningInBrowsers = true
-  neonSql = neon(neonUrl)
-  return neonSql
+  const host = new URL(neonUrl).hostname
+  const res = await fetch(`https://${host}/sql`, {
+    method: 'POST',
+    headers: {
+      'Neon-Connection-String': neonUrl,
+      'Neon-Raw-Text-Output': 'false',
+      'Neon-Array-Mode': 'false',
+    },
+    body: JSON.stringify({ query, params: [] }),
+  })
+
+  if (!res.ok) {
+    throw new Error(`Database request failed (${res.status})`)
+  }
+
+  const data = (await res.json()) as { rows?: T[] }
+  return data.rows ?? []
 }
 
 async function getSupabaseClient(): Promise<SupabaseClient | null> {
@@ -56,62 +87,79 @@ async function getSupabaseClient(): Promise<SupabaseClient | null> {
   return supabaseClient
 }
 
-async function fetchChampionsNeon(): Promise<DbChampionRow[]> {
-  const sql = await getNeonSql()
-  if (!sql) {
-    console.warn('VITE_NEON_DATABASE_URL not configured, no champion data available')
-    return []
+export async function fetchChampionsCore(): Promise<DbChampionCoreRow[]> {
+  if (dbProvider === 'supabase') {
+    const supabase = await getSupabaseClient()
+    if (!supabase) return []
+    const { data, error } = await supabase
+      .from('champions')
+      .select('id, name, title, gender, positions, species, resource, range_type, regions, release_year, icon_url, splash_url, quote, emoji_clue')
+      .order('name')
+    if (error) throw new Error(error.message)
+    return (data ?? []) as DbChampionCoreRow[]
   }
-  const rows = await sql`
+
+  return queryNeonHttp<DbChampionCoreRow>(`
     select
-      c.id, c.name, c.title, c.gender, c.positions, c.species,
-      c.resource, c.range_type, c.regions, c.release_year,
-      c.icon_url, c.splash_url, c.quote, c.emoji_clue,
-      coalesce(a.abilities, '[]'::json) as abilities,
-      coalesce(s.skins, '[]'::json) as skins
-    from public.champions c
-    left join (
-      select champion_id,
-        json_agg(
-          json_build_object('name', name, 'icon_url', icon_url, 'slot', slot)
-          order by case slot when 'P' then 0 when 'Q' then 1 when 'W' then 2 when 'E' then 3 when 'R' then 4 else 5 end
-        ) as abilities
-      from public.abilities
-      group by champion_id
-    ) a on a.champion_id = c.id
-    left join (
-      select champion_id,
-        json_agg(json_build_object('id', id, 'name', name, 'splash_url', splash_url) order by id) as skins
-      from public.skins
-      group by champion_id
-    ) s on s.champion_id = c.id
-    order by c.name
-  `
-  return rows as DbChampionRow[]
+      id, name, title, gender, positions, species,
+      resource, range_type, regions, release_year,
+      icon_url, splash_url, quote, emoji_clue
+    from public.champions
+    order by name
+  `)
 }
 
-async function fetchChampionsSupabase(): Promise<DbChampionRow[]> {
-  const supabase = await getSupabaseClient()
-  if (!supabase) {
-    console.warn('Supabase not configured, no champion data available')
-    return []
+export async function fetchAbilitiesByChampion(): Promise<DbAbilityGroupRow[]> {
+  if (dbProvider === 'supabase') {
+    const supabase = await getSupabaseClient()
+    if (!supabase) return []
+    const { data, error } = await supabase
+      .from('abilities')
+      .select('champion_id, name, icon_url, slot')
+    if (error) throw new Error(error.message)
+    const grouped = new Map<string, DbAbilityItem[]>()
+    for (const row of (data ?? []) as (DbAbilityItem & { champion_id: string })[]) {
+      const list = grouped.get(row.champion_id)
+      if (list) list.push({ name: row.name, icon_url: row.icon_url, slot: row.slot })
+      else grouped.set(row.champion_id, [{ name: row.name, icon_url: row.icon_url, slot: row.slot }])
+    }
+    return [...grouped.entries()].map(([champion_id, abilities]) => ({ champion_id, abilities }))
   }
-  const { data, error } = await supabase
-    .from('champions')
-    .select(`
-      id, name, title, gender, positions, species, resource, range_type,
-      regions, release_year, icon_url, splash_url, quote, emoji_clue,
-      abilities(name, icon_url, slot),
-      skins(id, name, splash_url)
-    `)
-    .order('name')
-  if (error) {
-    console.warn('Failed to load champions from Supabase:', error.message)
-    return []
-  }
-  return data as DbChampionRow[]
+
+  return queryNeonHttp<DbAbilityGroupRow>(`
+    select
+      champion_id,
+      json_agg(
+        json_build_object('name', name, 'icon_url', icon_url, 'slot', slot)
+        order by case slot when 'P' then 0 when 'Q' then 1 when 'W' then 2 when 'E' then 3 when 'R' then 4 else 5 end
+      ) as abilities
+    from public.abilities
+    group by champion_id
+  `)
 }
 
-export async function fetchChampions(): Promise<DbChampionRow[]> {
-  return dbProvider === 'supabase' ? fetchChampionsSupabase() : fetchChampionsNeon()
+export async function fetchSkinsByChampion(): Promise<DbSkinGroupRow[]> {
+  if (dbProvider === 'supabase') {
+    const supabase = await getSupabaseClient()
+    if (!supabase) return []
+    const { data, error } = await supabase
+      .from('skins')
+      .select('champion_id, id, name, splash_url')
+    if (error) throw new Error(error.message)
+    const grouped = new Map<string, DbSkinItem[]>()
+    for (const row of (data ?? []) as (DbSkinItem & { champion_id: string })[]) {
+      const list = grouped.get(row.champion_id)
+      if (list) list.push({ id: row.id, name: row.name, splash_url: row.splash_url })
+      else grouped.set(row.champion_id, [{ id: row.id, name: row.name, splash_url: row.splash_url }])
+    }
+    return [...grouped.entries()].map(([champion_id, skins]) => ({ champion_id, skins }))
+  }
+
+  return queryNeonHttp<DbSkinGroupRow>(`
+    select
+      champion_id,
+      json_agg(json_build_object('id', id, 'name', name, 'splash_url', splash_url) order by id) as skins
+    from public.skins
+    group by champion_id
+  `)
 }

@@ -72,7 +72,31 @@ export function ClassicMode({ settings }: Props) {
         </div>
       )}
 
-      {guessResults.length > 0 && (
+      {guessResults.length === 0 && !isFinished ? (
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-2">
+          <div className="bg-lol-card/70 border border-lol-border rounded-xl px-4 py-3 max-w-sm w-full">
+            <p className="text-xs text-lol-text text-center mb-2.5">Type any champion to reveal clues</p>
+            <div className="grid grid-cols-2 gap-2 text-xs text-lol-text-light">
+              <div className="flex items-center gap-2">
+                <span className={`w-3.5 h-3.5 rounded ${getMatchColor('correct', settings.colorblind)}`} />
+                <span>Exact match</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={`w-3.5 h-3.5 rounded ${getMatchColor('partial', settings.colorblind)}`} />
+                <span>Partial match</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3.5 h-3.5 rounded bg-lol-wrong" />
+                <span>No match</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-3.5 h-3.5 rounded bg-lol-darker border border-lol-border flex items-center justify-center text-[10px]">↑</span>
+                <span>Newer / older</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : guessResults.length > 0 && (
         <div ref={containerRef} className="flex-1 min-h-0 w-full overflow-auto scrollbar-thin">
           <div style={scaled ? { zoom: scale } : undefined}>
             <table className="w-full border-collapse table-fixed min-w-[560px]">
@@ -103,7 +127,7 @@ function GuessRow({ result, colorblind, isNew }: { result: ClassicGuessResult; c
   const isCorrect = matches.champion === 'correct'
 
   const cells = [
-    { content: (<div className="flex flex-col items-center gap-0.5"><img src={guess.icon} alt="" className="w-6 h-6 rounded" /><span className="text-[9px] font-medium leading-tight">{guess.name}</span></div>), color: getMatchColor(matches.champion, colorblind) },
+    { content: (<div className="flex flex-col items-center gap-0.5"><img src={guess.icon} alt="" className="w-6 h-6 rounded" loading="lazy" decoding="async" /><span className="text-[9px] font-medium leading-tight">{guess.name}</span></div>), color: getMatchColor(matches.champion, colorblind) },
     { content: <span className="text-xs">{guess.gender}</span>, color: getMatchColor(matches.gender, colorblind) },
     { content: <span className="text-[10px] leading-tight">{guess.positions.join(', ')}</span>, color: getMatchColor(matches.positions, colorblind) },
     { content: <span className="text-[10px] leading-tight">{guess.species.join(', ')}</span>, color: getMatchColor(matches.species, colorblind) },

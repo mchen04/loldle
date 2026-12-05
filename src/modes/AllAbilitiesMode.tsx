@@ -61,9 +61,10 @@ export function AllAbilitiesMode({ settings }: { settings: AppSettings }) {
             </div>
             <div className="flex justify-center gap-2 mt-3">
               <button
+                type="button"
                 onClick={() => updateExtra('colorRestored', true)}
                 disabled={colorRestored}
-                className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${
+                className={`min-h-11 text-xs px-3.5 py-2 rounded-lg border transition-colors ${
                   colorRestored ? 'border-lol-green/30 text-lol-green bg-lol-green/10 cursor-default' : 'border-lol-border text-lol-text hover:text-lol-gold hover:border-lol-gold'
                 }`}
               >
@@ -71,9 +72,10 @@ export function AllAbilitiesMode({ settings }: { settings: AppSettings }) {
               </button>
               {wrongGuesses.length >= 3 && (
                 <button
+                  type="button"
                   onClick={() => updateExtra('namesRevealed', true)}
                   disabled={namesRevealed}
-                  className={`text-xs px-2.5 py-1 rounded-lg border transition-colors ${
+                  className={`min-h-11 text-xs px-3.5 py-2 rounded-lg border transition-colors ${
                     namesRevealed ? 'border-lol-green/30 text-lol-green bg-lol-green/10 cursor-default' : 'border-lol-border text-lol-text hover:text-lol-gold hover:border-lol-gold'
                   }`}
                 >

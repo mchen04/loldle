@@ -41,8 +41,9 @@ export function TitleMode({ settings }: { settings: AppSettings }) {
             )}
             {hintLevel < hints.length && wrongGuesses.length >= 2 && (
               <button
+                type="button"
                 onClick={() => updateExtra('hintLevel', hintLevel + 1)}
-                className="mt-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline"
+                className="mt-2 min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline"
               >
                 Reveal hint ({hintLevel + 1}/{hints.length})
               </button>

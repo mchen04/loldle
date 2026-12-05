@@ -62,6 +62,5 @@ export interface GameState {
 export interface AppSettings {
   colorblind: boolean
   scaleToFit: boolean
-  clickToGuess: boolean
   hardMode: boolean
 }

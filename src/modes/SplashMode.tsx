@@ -28,31 +28,41 @@ export function SplashMode({ settings }: { settings: AppSettings }) {
   const zoom = getSplashZoom(guessCount)
   const isFinished = solved || givenUp
 
+  const handleNextRound = () => {
+    setSkinGuess('')
+    setSkinAnswered(false)
+    nextRound()
+  }
+
   return (
     <div className="flex flex-col h-full gap-2 max-w-lg mx-auto">
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin flex flex-col items-center gap-2 justify-center">
         {isFinished ? (
           <>
-            <VictoryState champion={target} mode="splash" guessCount={guessCount} givenUp={givenUp} onNextRound={nextRound} />
+            <VictoryState champion={target} mode="splash" guessCount={guessCount} givenUp={givenUp} onNextRound={handleNextRound} />
             {randomSkin && (
               <div className="w-full bg-lol-card border border-lol-border rounded-xl p-3 text-center">
                 {!skinAnswered ? (
                   <>
-                    <p className="text-lol-text text-xs mb-2">Bonus: Can you name this skin?</p>
+                    <p className="text-lol-text text-xs mb-2">Bonus: Name this skin</p>
                     <div className="flex gap-2">
                       <input
                         type="text"
                         value={skinGuess}
                         onChange={e => setSkinGuess(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter' && skinGuess) setSkinAnswered(true) }}
+                        onKeyDown={e => { if (e.key === 'Enter' && skinGuess.trim()) setSkinAnswered(true) }}
                         placeholder="Skin name..."
-                        className="flex-1 px-3 py-1.5 bg-lol-darker border border-lol-border rounded-lg text-base
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        className="flex-1 min-h-11 px-3 py-2 bg-lol-darker border border-lol-border rounded-lg text-base
                                    text-lol-text-light placeholder-lol-text focus:outline-none focus:border-lol-gold"
                       />
                       <button
+                        type="button"
                         onClick={() => setSkinAnswered(true)}
-                        disabled={!skinGuess}
-                        className="px-3 py-1.5 bg-lol-gold text-lol-dark text-xs font-semibold rounded-lg
+                        disabled={!skinGuess.trim()}
+                        className="min-h-11 px-4 py-2 bg-lol-gold text-lol-dark text-xs font-semibold rounded-lg
                                    hover:bg-lol-text-light transition-colors disabled:opacity-50"
                       >
                         Check
@@ -62,8 +72,8 @@ export function SplashMode({ settings }: { settings: AppSettings }) {
                 ) : (
                   <p className="text-xs">
                     {randomSkin.name.toLowerCase().includes(skinGuess.toLowerCase().trim())
-                      ? <span className="text-lol-green">Correct! It's {randomSkin.name}</span>
-                      : <span className="text-lol-orange">It was: {randomSkin.name}</span>
+                      ? <span className="text-lol-green">Correct: {randomSkin.name}</span>
+                      : <span className="text-lol-orange">Skin: {randomSkin.name}</span>
                     }
                   </p>
                 )}

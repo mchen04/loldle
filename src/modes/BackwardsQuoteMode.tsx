@@ -60,7 +60,7 @@ export function BackwardsQuoteMode({ settings }: { settings: AppSettings }) {
         ) : (
           <>
             <div className="w-full bg-lol-card border border-lol-border rounded-xl p-4 sm:p-5 text-center">
-              <p className="text-lol-text text-xs mb-3">The words in this quote have been scrambled. Who said it?</p>
+              <p className="text-lol-text text-xs mb-3">Unscramble the quote</p>
               <blockquote className="text-base sm:text-lg text-lol-text-light italic leading-relaxed">
                 &ldquo;{displayWords.map((w, i) => (
                   <span key={i} className={w.fixed ? 'text-lol-green' : ''}>
@@ -78,7 +78,7 @@ export function BackwardsQuoteMode({ settings }: { settings: AppSettings }) {
                 </div>
               )}
               {!hintRevealed && wrongGuesses.length >= 3 && (
-                <button onClick={() => updateExtra('hintRevealed', true)} className="mt-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">
+                <button type="button" onClick={() => updateExtra('hintRevealed', true)} className="mt-2 min-h-11 px-3 py-2 text-xs text-lol-text hover:text-lol-gold transition-colors underline">
                   Reveal region hint
                 </button>
               )}

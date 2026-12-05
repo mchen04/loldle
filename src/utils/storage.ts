@@ -38,7 +38,6 @@ const DEFAULT_STATS: ModeStats = {
 const DEFAULT_SETTINGS: AppSettings = {
   colorblind: false,
   scaleToFit: true,
-  clickToGuess: true,
   hardMode: false,
 }
 
